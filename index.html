@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QuickCare — AI Symptom Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --cream:#F7F4EF; --warm-white:#FDFCFA; --ink:#1C1A18; --ink-soft:#4A4540;
+  --ink-muted:#8C8680; --red:#C0392B; --red-light:#FAEAEA; --red-border:#E8B4B0;
+  --amber:#D97706; --amber-light:#FEF3CD; --amber-border:#F5D48A;
+  --green:#2D7A4F; --green-light:#EAF4EE; --green-border:#A8D5B8;
+  --blue:#1E5FA8; --blue-light:#EBF3FC; --blue-border:#9DC3ED;
+  --border:#E2DDD6; --radius:12px; --radius-sm:8px;
+  --shadow:0 2px 16px rgba(28,26,24,0.08);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;line-height:1.6;}
+.page{max-width:720px;margin:0 auto;padding:2rem 1.5rem 4rem;}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border);}
+.brand-icon{width:48px;height:48px;border-radius:14px;background:var(--red);display:flex;align-items:center;justify-content:center;}
+.brand-icon svg{width:24px;height:24px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;}
+.brand-name{font-family:'DM Serif Display',serif;font-size:26px;color:var(--ink);letter-spacing:-0.02em;}
+.brand-tagline{font-size:13px;color:var(--ink-muted);margin-top:1px;}
+.disclaimer{background:var(--amber-light);border:1px solid var(--amber-border);border-radius:var(--radius-sm);padding:12px 16px;font-size:13px;color:#7A4F10;margin-bottom:1.75rem;display:flex;gap:10px;align-items:flex-start;}
+.card{background:var(--warm-white);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.25rem;box-shadow:var(--shadow);}
+.card-title{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:14px;}
+.sym-input-row{display:flex;gap:8px;}
+.sym-input-row input{flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--ink);transition:border-color .2s;outline:none;}
+.sym-input-row input:focus{border-color:var(--blue);background:white;}
+.sym-input-row input::placeholder{color:var(--ink-muted);}
+.add-btn{width:42px;height:42px;border-radius:var(--radius-sm);background:var(--ink);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:white;font-size:22px;transition:background .2s;}
+.add-btn:hover{background:var(--blue);}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;min-height:2px;}
+.tag{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;background:var(--blue-light);border:1px solid var(--blue-border);font-size:13px;color:var(--blue);font-weight:500;animation:fadeIn .2s ease;}
+.tag button{background:none;border:none;cursor:pointer;color:var(--blue);font-size:15px;padding:0;opacity:.7;}
+.tag button:hover{opacity:1;}
+@keyframes fadeIn{from{opacity:0;transform:scale(.9);}to{opacity:1;transform:scale(1);}}
+.quick-label{font-size:12px;color:var(--ink-muted);margin:14px 0 8px;}
+.quick-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--cream);font-size:12px;color:var(--ink-soft);cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif;}
+.chip:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-light);}
+
+/* FIXED SELECTION BUTTONS */
+.sel-group{display:flex;gap:8px;flex-wrap:wrap;}
+.sel-opt{flex:1;min-width:100px;padding:10px 14px;border:2px solid var(--border);border-radius:var(--radius-sm);background:var(--cream);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--ink-soft);cursor:pointer;transition:all .2s;text-align:center;position:relative;}
+.sel-opt:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-light);}
+.sel-opt.active{border-color:var(--blue)!important;background:var(--blue)!important;color:white!important;font-weight:500;box-shadow:0 2px 8px rgba(30,95,168,0.3);}
+.sel-opt.active::after{content:'✓';position:absolute;top:4px;right:7px;font-size:10px;}
+.sel-opt.multi-active{border-color:var(--amber)!important;background:var(--amber)!important;color:white!important;font-weight:500;box-shadow:0 2px 8px rgba(217,119,6,0.3);}
+.sel-opt.multi-active::after{content:'✓';position:absolute;top:4px;right:7px;font-size:10px;}
+
+.dur-select{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--ink);cursor:pointer;outline:none;transition:border-color .2s;}
+.dur-select:focus{border-color:var(--blue);background:white;}
+.submit-btn{width:100%;padding:14px;background:var(--red);border:none;border-radius:var(--radius);font-size:15px;font-weight:600;font-family:'DM Sans',sans-serif;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s;box-shadow:0 4px 16px rgba(192,57,43,0.3);}
+.submit-btn:hover{background:#a93226;transform:translateY(-1px);}
+.err{background:var(--red-light);border:1px solid var(--red-border);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:12px;display:none;}
+
+/* FOLLOW-UP */
+#followup-view{display:none;}
+.fq-step{font-size:12px;color:var(--ink-muted);margin-bottom:8px;font-weight:500;}
+.progress-track{height:5px;background:var(--border);border-radius:3px;margin-bottom:1.5rem;overflow:hidden;}
+.progress-fill{height:5px;background:var(--blue);border-radius:3px;transition:width .4s cubic-bezier(.4,0,.2,1);}
+.fq-q{font-family:'DM Serif Display',serif;font-size:20px;color:var(--ink);margin-bottom:6px;line-height:1.3;}
+.fq-hint{font-size:13px;color:var(--ink-muted);margin-bottom:18px;}
+.fq-opts{display:flex;flex-direction:column;gap:9px;}
+.fq-opt{padding:12px 16px;border:2px solid var(--border);border-radius:var(--radius-sm);background:var(--cream);font-size:14px;font-family:'DM Sans',sans-serif;color:var(--ink);cursor:pointer;text-align:left;transition:all .15s;}
+.fq-opt:hover{border-color:var(--blue);background:var(--blue-light);color:var(--blue);}
+.fq-skip{margin-top:14px;background:none;border:none;font-size:12px;color:var(--ink-muted);cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:underline;}
+
+/* RESULTS */
+#result-view{display:none;animation:fadeSlide .4s ease;}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.urgency-banner{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:var(--radius);margin-bottom:1.25rem;border:1px solid;}
+.urgency-label{font-family:'DM Serif Display',serif;font-size:20px;}
+.urgency-sub{font-size:13px;margin-top:2px;}
+.ub-emergency{background:var(--red-light);border-color:var(--red-border);color:var(--red);}
+.ub-soon{background:var(--amber-light);border-color:var(--amber-border);color:var(--amber);}
+.ub-monitor{background:var(--green-light);border-color:var(--green-border);color:var(--green);}
+.profile-bar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:1.25rem;}
+.pbadge{font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;letter-spacing:.03em;}
+.pb-age{background:var(--blue-light);color:var(--blue);border:1px solid var(--blue-border);}
+.pb-risk{background:var(--amber-light);color:var(--amber);border:1px solid var(--amber-border);}
+.pb-loc{background:var(--green-light);color:var(--green);border:1px solid var(--green-border);}
+.section-hd{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-muted);margin:1.25rem 0 10px;}
+.cond-card{border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;background:var(--warm-white);border-left:4px solid var(--border);}
+.cond-card.emergency{border-left-color:var(--red);}
+.cond-card.soon{border-left-color:var(--amber);}
+.cond-card.monitor{border-left-color:var(--green);}
+.cond-rank{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-muted);margin-bottom:4px;}
+.cond-name{font-size:15px;font-weight:600;color:var(--ink);}
+.cond-meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:5px;}
+.cond-meta-item{font-size:11px;color:var(--ink-muted);}
+.cond-match{font-size:12px;color:var(--blue);margin-top:7px;font-weight:500;}
+.cond-excl{font-size:12px;color:var(--red);margin-top:3px;font-weight:500;}
+.cond-desc{font-size:13px;color:var(--ink-soft);margin-top:8px;line-height:1.55;}
+.rec-box{border-radius:var(--radius-sm);padding:16px;font-size:14px;line-height:1.65;color:var(--ink);border:1px solid var(--border);}
+.graph-scroll{overflow-x:auto;margin-top:6px;border-radius:var(--radius-sm);background:var(--cream);border:1px solid var(--border);padding:16px;}
+.graph-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-muted);}
+.leg-dot{width:10px;height:10px;border-radius:3px;}
+.restart-btn{width:100%;margin-top:1rem;padding:11px;background:none;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--ink-soft);cursor:pointer;transition:all .15s;}
+.restart-btn:hover{border-color:var(--ink);color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </div>
+    <div>
+      <div class="brand-name">QuickCare</div>
+      <div class="brand-tagline">AI-powered symptom checker</div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    For informational purposes only. Not a substitute for a licensed medical professional. Call 911 for emergencies.
+  </div>
+
+  <!-- FORM -->
+  <div id="form-view">
+    <div class="card">
+      <div class="card-title">Your symptoms</div>
+      <div class="sym-input-row">
+        <input type="text" id="sym-input" placeholder="Type a symptom and press Enter…" autocomplete="off"/>
+        <button class="add-btn" onclick="addSym()">+</button>
+      </div>
+      <div id="tag-area" class="tags"></div>
+      <div class="quick-label">Tap to add common symptoms:</div>
+      <div class="quick-chips">
+        <button class="chip" onclick="addQ('fever')">Fever</button>
+        <button class="chip" onclick="addQ('cough')">Cough</button>
+        <button class="chip" onclick="addQ('headache')">Headache</button>
+        <button class="chip" onclick="addQ('fatigue')">Fatigue</button>
+        <button class="chip" onclick="addQ('sore throat')">Sore throat</button>
+        <button class="chip" onclick="addQ('shortness of breath')">Shortness of breath</button>
+        <button class="chip" onclick="addQ('chest pain')">Chest pain</button>
+        <button class="chip" onclick="addQ('nausea')">Nausea</button>
+        <button class="chip" onclick="addQ('dizziness')">Dizziness</button>
+        <button class="chip" onclick="addQ('body aches')">Body aches</button>
+        <button class="chip" onclick="addQ('runny nose')">Runny nose</button>
+        <button class="chip" onclick="addQ('chills')">Chills</button>
+        <button class="chip" onclick="addQ('stomach pain')">Stomach pain</button>
+        <button class="chip" onclick="addQ('vomiting')">Vomiting</button>
+        <button class="chip" onclick="addQ('rash')">Rash</button>
+        <button class="chip" onclick="addQ('joint pain')">Joint pain</button>
+        <button class="chip" onclick="addQ('back pain')">Back pain</button>
+        <button class="chip" onclick="addQ('loss of appetite')">Loss of appetite</button>
+        <button class="chip" onclick="addQ('sweating')">Sweating</button>
+        <button class="chip" onclick="addQ('ear pain')">Ear pain</button>
+        <button class="chip" onclick="addQ('blurred vision')">Blurred vision</button>
+        <button class="chip" onclick="addQ('frequent urination')">Frequent urination</button>
+        <button class="chip" onclick="addQ('swollen lymph nodes')">Swollen lymph nodes</button>
+        <button class="chip" onclick="addQ('muscle cramps')">Muscle cramps</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Age group</div>
+      <div class="sel-group" id="age-group">
+        <button class="sel-opt" onclick="pickAge(this,'child')">Child (under 12)</button>
+        <button class="sel-opt" onclick="pickAge(this,'adult')">Adult (12–64)</button>
+        <button class="sel-opt" onclick="pickAge(this,'senior')">Senior (65+)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Existing conditions — select all that apply</div>
+      <div class="sel-group" style="flex-wrap:wrap" id="risk-group">
+        <button class="sel-opt" onclick="toggleRisk(this,'heart disease')">Heart disease</button>
+        <button class="sel-opt" onclick="toggleRisk(this,'diabetes')">Diabetes</button>
+        <button class="sel-opt" onclick="toggleRisk(this,'asthma')">Asthma / COPD</button>
+        <button class="sel-opt" onclick="toggleRisk(this,'hypertension')">Hypertension</button>
+        <button class="sel-opt" onclick="toggleRisk(this,'immune condition')">Immune condition</button>
+        <button class="sel-opt" id="none-btn" onclick="pickNone()">None</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">How long have you had these symptoms?</div>
+      <select class="dur-select" id="duration">
+        <option value="unknown">Select duration…</option>
+        <option value="under24">Less than 24 hours</option>
+        <option value="1to2">1–2 days</option>
+        <option value="3to5">3–5 days</option>
+        <option value="week">About a week</option>
+        <option value="long">More than a week</option>
+      </select>
+    </div>
+
+    <div id="err-box" class="err">⚠ Please add at least one symptom before continuing.</div>
+    <button class="submit-btn" onclick="startFollowUp()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      Continue to follow-up questions
+    </button>
+  </div>
+
+  <!-- FOLLOW-UP -->
+  <div id="followup-view">
+    <div class="card">
+      <div id="fq-step" class="fq-step"></div>
+      <div class="progress-track"><div id="fq-bar" class="progress-fill" style="width:0%"></div></div>
+      <div id="fq-q" class="fq-q"></div>
+      <div id="fq-hint" class="fq-hint"></div>
+      <div id="fq-opts" class="fq-opts"></div>
+      <button class="fq-skip" onclick="skipQ()">Skip this question →</button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="result-view">
+    <div id="urgency-banner" class="urgency-banner"></div>
+    <div id="profile-bar" class="profile-bar"></div>
+    <div class="section-hd">Possible conditions</div>
+    <div id="conditions-area"></div>
+    <div class="section-hd">Recommended action</div>
+    <div id="rec-area" class="rec-box"></div>
+    <div class="section-hd">Symptom knowledge graph</div>
+    <p style="font-size:12px;color:var(--ink-muted);margin-bottom:10px">Shows how your symptoms, follow-up answers, and risk factors connect to each matched condition. Dashed red lines reduce a condition's score.</p>
+    <div class="graph-scroll">
+      <svg id="kg-svg" aria-label="Knowledge graph"></svg>
+    </div>
+    <div class="graph-legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#4A90D9"></div>Symptom</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#9B59B6"></div>Follow-up answer</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#E67E22"></div>Risk factor</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#C0392B;border-radius:50%"></div>Emergency</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#D97706;border-radius:50%"></div>See doctor soon</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#2D7A4F;border-radius:50%"></div>Monitor at home</div>
+    </div>
+    <button class="restart-btn" onclick="restart()">↺ Check different symptoms</button>
+  </div>
+</div>
+
+<script>
+const KG = [
+  { name:'Common Cold', category:'Respiratory', urgency:'monitor', locations:['throat','nose','head'],
+    symptoms:['runny nose','sore throat','cough','sneezing','mild fever','fatigue','headache','congestion','loss of appetite'],
+    exclusions:['chest pain','shortness of breath','body aches','sweating'], riskBoost:{senior:1.1},
+    desc:'A mild viral upper respiratory infection that builds gradually. Usually resolves within 7–10 days without treatment.',
+    rec:'Rest at home, stay hydrated, and use over-the-counter remedies for symptom relief. See a doctor if you develop a high fever or symptoms worsen after 10 days.' },
+  { name:'Influenza (Flu)', category:'Respiratory', urgency:'soon', locations:['whole body','throat','head'],
+    symptoms:['fever','chills','body aches','fatigue','cough','headache','sore throat','runny nose','sudden onset','sweating','loss of appetite'],
+    exclusions:['rash','stomach pain','vomiting'], riskBoost:{senior:1.4,'heart disease':1.3,diabetes:1.3,asthma:1.2},
+    desc:'A contagious respiratory virus with sudden, intense symptoms. Far more aggressive than the common cold.',
+    rec:'Contact your doctor within 48 hours — antivirals work best when started early. Seniors and those with chronic conditions should seek care promptly to prevent complications like pneumonia.' },
+  { name:'COVID-19', category:'Respiratory', urgency:'soon', locations:['whole body','chest','throat'],
+    symptoms:['fever','cough','fatigue','shortness of breath','body aches','headache','sore throat','chills','sweating','loss of appetite'],
+    exclusions:['runny nose','sneezing','ear pain'], riskBoost:{senior:1.5,'heart disease':1.4,diabetes:1.3,asthma:1.2},
+    desc:'A respiratory illness caused by SARS-CoV-2. Symptoms range from mild to severe and may include loss of taste or smell.',
+    rec:'Isolate at home and contact your doctor for testing guidance. Seek emergency care immediately for difficulty breathing, persistent chest pain, or sudden confusion.' },
+  { name:'Pneumonia', category:'Respiratory', urgency:'emergency', locations:['chest','lungs'],
+    symptoms:['fever','chills','cough','shortness of breath','chest pain','fatigue','body aches','rapid breathing','sweating'],
+    exclusions:['runny nose','sneezing','rash','ear pain'], riskBoost:{senior:1.6,asthma:1.4,'heart disease':1.3,'immune condition':1.5},
+    desc:'A serious lung infection that inflames the air sacs. It can be life-threatening, especially in older adults.',
+    rec:'Go to an urgent care clinic or emergency room today. Pneumonia in seniors can deteriorate very rapidly. Do not wait to see if symptoms improve on their own.' },
+  { name:'Strep Throat', category:'Throat / ENT', urgency:'soon', locations:['throat'],
+    symptoms:['sore throat','fever','headache','nausea','chills','fatigue','painful swallowing','swollen lymph nodes','loss of appetite'],
+    exclusions:['cough','runny nose','body aches'], riskBoost:{child:1.3},
+    desc:'A bacterial throat infection that requires antibiotic treatment. It will not resolve on its own and can lead to complications if left untreated.',
+    rec:'See a doctor within 1–2 days for a rapid strep test. If positive, a short course of antibiotics will clear the infection quickly.' },
+  { name:'Ear Infection', category:'Throat / ENT', urgency:'soon', locations:['ear','head'],
+    symptoms:['ear pain','fever','headache','dizziness','nausea','fatigue','sore throat','swollen lymph nodes'],
+    exclusions:['cough','chest pain','shortness of breath','body aches'], riskBoost:{child:1.5,senior:1.1},
+    desc:'A bacterial or viral infection of the middle ear. More common in children but can affect adults, especially after a cold.',
+    rec:'See a doctor within 1–2 days. Bacterial ear infections require antibiotics. If you develop sudden hearing loss or severe pain, seek same-day care.' },
+  { name:'Sinusitis', category:'Throat / ENT', urgency:'monitor', locations:['head','nose'],
+    symptoms:['headache','runny nose','sore throat','fatigue','cough','congestion','facial pain','loss of appetite'],
+    exclusions:['body aches','chest pain','shortness of breath','rash'], riskBoost:{asthma:1.2},
+    desc:'Inflammation of the sinuses, often following a cold. Causes pressure and pain around the eyes, nose, and forehead.',
+    rec:'Saline rinses, steam inhalation, and over-the-counter decongestants can help. See a doctor if symptoms last more than 10 days or you develop a high fever.' },
+  { name:'Gastroenteritis', category:'Gastrointestinal', urgency:'monitor', locations:['abdomen','stomach'],
+    symptoms:['nausea','vomiting','stomach pain','fatigue','fever','loss of appetite','body aches','chills','muscle cramps'],
+    exclusions:['cough','sore throat','chest pain','shortness of breath','rash'], riskBoost:{senior:1.3,'immune condition':1.2},
+    desc:'A stomach and intestinal infection causing nausea, vomiting, and diarrhea. Usually viral and resolves within a few days.',
+    rec:'Rest and stay hydrated with small sips of clear fluids. See a doctor if symptoms last more than 3 days or you cannot keep any fluids down.' },
+  { name:'Appendicitis', category:'Gastrointestinal', urgency:'emergency', locations:['abdomen'],
+    symptoms:['stomach pain','nausea','vomiting','fever','loss of appetite','sudden onset'],
+    exclusions:['cough','sore throat','runny nose','rash','headache'], riskBoost:{},
+    desc:'Inflammation of the appendix causing pain that typically starts around the navel and moves to the lower right abdomen.',
+    rec:'Go to the emergency room immediately. Appendicitis is a surgical emergency. If the appendix ruptures, it becomes life-threatening. Do not eat or drink before being seen.' },
+  { name:'GERD / Acid Reflux', category:'Gastrointestinal', urgency:'monitor', locations:['chest','abdomen'],
+    symptoms:['chest pain','nausea','stomach pain','cough','sore throat','fatigue'],
+    exclusions:['fever','body aches','rash','shortness of breath','sudden onset'], riskBoost:{},
+    desc:'Stomach acid flows back into the esophagus, causing a burning sensation in the chest and throat. Often worsens after eating or lying down.',
+    rec:'Avoid trigger foods, eat smaller meals, and stay upright after eating. Over-the-counter antacids can provide relief. See a doctor if symptoms are frequent or severe.' },
+  { name:'Heart Attack', category:'Cardiovascular', urgency:'emergency', locations:['chest','arm','jaw'],
+    symptoms:['chest pain','shortness of breath','nausea','dizziness','sweating','arm pain','jaw pain','sudden onset','fatigue'],
+    exclusions:['fever','cough','runny nose','sore throat','rash'], riskBoost:{'heart disease':2.0,diabetes:1.6,hypertension:1.5,senior:1.4},
+    desc:'A blockage of blood flow to the heart muscle. In seniors and diabetics, symptoms may be subtle — fatigue and nausea without obvious chest pain.',
+    rec:'Call 911 immediately. Do not drive yourself. Chew an aspirin if available and not allergic. Every minute without treatment causes more heart damage.' },
+  { name:'Hypertensive Crisis', category:'Cardiovascular', urgency:'emergency', locations:['head','chest'],
+    symptoms:['headache','dizziness','shortness of breath','chest pain','nausea','blurred vision','sudden onset','sweating'],
+    exclusions:['fever','cough','runny nose','sore throat','rash'], riskBoost:{hypertension:2.0,'heart disease':1.6,senior:1.4,diabetes:1.2},
+    desc:'A sudden dangerous spike in blood pressure that can cause stroke or heart attack. Severe headache combined with vision changes is a major red flag.',
+    rec:'Call 911 immediately. Do not drive yourself. This is a medical emergency requiring immediate treatment to prevent stroke or heart failure.' },
+  { name:'Bronchitis', category:'Respiratory', urgency:'soon', locations:['chest','throat'],
+    symptoms:['cough','fatigue','shortness of breath','chest pain','fever','sore throat','body aches','sweating'],
+    exclusions:['stomach pain','rash','ear pain','joint pain'], riskBoost:{asthma:1.5,senior:1.2},
+    desc:'Inflammation of the bronchial tubes, usually following a cold. The hallmark is a persistent, mucus-producing cough.',
+    rec:'Schedule a doctor visit to confirm and rule out pneumonia. Most cases are viral, but colored mucus or worsening symptoms after a week warrants evaluation.' },
+  { name:'Asthma Attack', category:'Respiratory', urgency:'emergency', locations:['chest'],
+    symptoms:['shortness of breath','cough','chest pain','fatigue','sudden onset'],
+    exclusions:['fever','stomach pain','rash','ear pain','joint pain'], riskBoost:{asthma:2.5,'immune condition':1.2},
+    desc:'A sudden tightening of the airways causing difficulty breathing. Can range from mild to life-threatening.',
+    rec:'Use your rescue inhaler immediately if available. If breathing does not improve within minutes, call 911. Do not wait during a severe attack.' },
+  { name:'Migraine', category:'Neurological', urgency:'monitor', locations:['head'],
+    symptoms:['headache','nausea','vomiting','dizziness','fatigue','blurred vision'],
+    exclusions:['fever','cough','sore throat','body aches','chest pain'], riskBoost:{},
+    desc:'A neurological condition causing intense, often one-sided throbbing headaches, sometimes with nausea and light sensitivity.',
+    rec:'Rest in a quiet, dark room. Over-the-counter pain relievers help if taken early. If this is your first severe headache or unlike any before, see a doctor promptly.' },
+  { name:'Urinary Tract Infection', category:'Urological', urgency:'soon', locations:['abdomen','lower back'],
+    symptoms:['frequent urination','burning urination','back pain','stomach pain','fatigue','fever','nausea','muscle cramps'],
+    exclusions:['cough','sore throat','headache','rash'], riskBoost:{senior:1.5,diabetes:1.4},
+    desc:'A bacterial infection of the urinary tract. In seniors, UTIs may cause confusion or falls rather than the typical burning symptoms.',
+    rec:'See a doctor within 1–2 days for a urine test. Antibiotics are required. Seniors should seek care quickly as UTIs can progress to serious kidney infections if untreated.' },
+  { name:'Kidney Stones', category:'Urological', urgency:'soon', locations:['back','abdomen'],
+    symptoms:['back pain','stomach pain','nausea','vomiting','sweating','frequent urination','sudden onset'],
+    exclusions:['cough','sore throat','rash','fever'], riskBoost:{senior:1.2,diabetes:1.2},
+    desc:'Hard mineral deposits in the kidney that cause intense, wave-like pain as they move through the urinary tract.',
+    rec:'Go to urgent care or the ER if pain is severe and unmanageable. Stay well hydrated. A doctor may confirm with imaging and provide pain management.' },
+  { name:'Allergic Reaction', category:'Immune', urgency:'monitor', locations:['skin','nose','throat'],
+    symptoms:['rash','itching','runny nose','sneezing','swollen lymph nodes','fatigue'],
+    exclusions:['fever','body aches','chest pain','vomiting','cough'], riskBoost:{asthma:1.3,'immune condition':1.2},
+    desc:'An immune response to an allergen such as pollen, food, or medication. Severity ranges from mild irritation to anaphylaxis.',
+    rec:'Mild reactions can often be managed with antihistamines. If you experience throat swelling, difficulty breathing, or rapidly spreading hives, call 911 immediately.' },
+  { name:'Shingles', category:'Immune', urgency:'soon', locations:['skin','back','chest'],
+    symptoms:['rash','back pain','chest pain','fatigue','fever','itching','body aches','sweating'],
+    exclusions:['cough','runny nose','sore throat','dizziness','frequent urination'], riskBoost:{senior:1.7,'immune condition':1.5},
+    desc:'A painful rash caused by reactivation of the chickenpox virus. Most common in seniors and those with weakened immune systems.',
+    rec:'See a doctor within 72 hours of the rash appearing — antiviral medication is most effective when started early. Seniors are at higher risk for lasting nerve pain.' },
+  { name:'Dehydration', category:'General', urgency:'soon', locations:['whole body','head'],
+    symptoms:['dizziness','fatigue','headache','nausea','muscle cramps','loss of appetite','blurred vision'],
+    exclusions:['fever','cough','sore throat','chest pain','rash'], riskBoost:{senior:1.5,diabetes:1.3},
+    desc:'The body loses more fluid than it takes in. Seniors are especially vulnerable because the sense of thirst weakens with age.',
+    rec:'Drink small amounts of water or an electrolyte drink frequently. If you feel confused, cannot keep fluids down, or have not urinated in 8+ hours, go to urgent care or the ER.' },
+  { name:'Anemia', category:'Blood', urgency:'soon', locations:['whole body'],
+    symptoms:['fatigue','dizziness','shortness of breath','headache','chills','loss of appetite','chest pain','muscle cramps'],
+    exclusions:['fever','cough','rash','stomach pain','sore throat'], riskBoost:{senior:1.3,diabetes:1.2,'immune condition':1.2},
+    desc:'A condition where the blood lacks enough healthy red blood cells to carry adequate oxygen throughout the body.',
+    rec:'Schedule a doctor visit for a blood test to confirm anemia and identify the cause. Do not self-treat with iron supplements without a confirmed diagnosis.' },
+  { name:'Type 2 Diabetes (Undiagnosed)', category:'Metabolic', urgency:'soon', locations:['whole body'],
+    symptoms:['fatigue','frequent urination','dizziness','blurred vision','loss of appetite','sweating','headache','muscle cramps'],
+    exclusions:['fever','cough','sore throat','rash','chest pain'], riskBoost:{senior:1.3,'heart disease':1.2,hypertension:1.2},
+    desc:'Uncontrolled blood sugar can cause fatigue, frequent urination, and blurred vision. Often develops gradually and goes unnoticed for years.',
+    rec:'Schedule a doctor visit for a blood glucose test. Early detection and lifestyle changes can prevent serious complications including nerve damage, kidney disease, and vision loss.' },
+  { name:'Arthritis Flare', category:'Musculoskeletal', urgency:'monitor', locations:['joints','whole body'],
+    symptoms:['joint pain','body aches','fatigue','swelling','muscle cramps','back pain'],
+    exclusions:['fever','cough','runny nose','sore throat','chest pain','rash'], riskBoost:{senior:1.4},
+    desc:'An inflammatory flare in the joints causing pain, stiffness, and swelling. Common in older adults, especially in the morning.',
+    rec:'Rest the affected joints, apply ice or heat, and use over-the-counter anti-inflammatory medications. See your doctor if pain is severe, sudden, or in a new location.' },
+  { name:'Lyme Disease', category:'Infectious', urgency:'soon', locations:['skin','whole body'],
+    symptoms:['rash','fatigue','headache','body aches','joint pain','fever','chills','sweating','swollen lymph nodes'],
+    exclusions:['cough','runny nose','sore throat','chest pain','shortness of breath'], riskBoost:{'immune condition':1.3},
+    desc:'A bacterial infection spread by tick bites. The classic bull\'s-eye rash may not always be present, making it easy to miss.',
+    rec:'See a doctor promptly if you have been in wooded or grassy areas recently. Lyme disease is easily treated with antibiotics when caught early but can cause long-term complications if delayed.' }
+];
+
+const FOLLOW_UPS = [
+  { id:'onset', q:'How did your symptoms begin?', hint:'Sudden onset is a key signal for cardiac and neurological emergencies.',
+    opts:[{l:'Suddenly — within minutes to hours',v:'sudden'},{l:'Gradually — over 1 to 2 days',v:'gradual'},{l:'Very slowly — over several days or weeks',v:'slow'}],
+    apply:(a,s)=>{ if(a==='sudden')s.push('sudden onset'); }
+  },
+  { id:'location', q:'Where is your discomfort mainly located?', hint:'Body location helps narrow down which organ system is involved.',
+    opts:[{l:'Head or face',v:'head'},{l:'Throat or neck',v:'throat'},{l:'Chest or lungs',v:'chest'},{l:'Stomach or abdomen',v:'abdomen'},{l:'Back',v:'back'},{l:'Joints or limbs',v:'joints'},{l:'Whole body',v:'whole body'},{l:'Skin or surface',v:'skin'}],
+    apply:(a,s)=>{ window._location=a; }
+  },
+  { id:'severity', q:'How severe are your symptoms overall?', hint:'Severity affects the urgency of care we recommend.',
+    opts:[{l:'Mild — I can go about my day',v:'mild'},{l:'Moderate — it is affecting my daily activities',v:'moderate'},{l:'Severe — I am unable to do normal activities',v:'severe'}],
+    apply:(a,s)=>{ window._severity=a; }
+  },
+  { id:'headache_type', q:'How would you describe your headache?', hint:'Different headache types point to very different conditions.',
+    cond:s=>s.includes('headache'),
+    opts:[{l:'Dull and constant',v:'dull'},{l:'Throbbing, worse on one side',v:'throbbing'},{l:'Sudden and extremely severe — worst of my life',v:'thunderclap'},{l:'Pressure around forehead or sinuses',v:'pressure'}],
+    apply:(a,s)=>{
+      if(a==='thunderclap'){s.push('sudden onset');window._answers.push('Thunderclap headache');}
+      if(a==='throbbing'){s.push('blurred vision');window._answers.push('Throbbing one-sided headache');}
+      if(a==='pressure'){window._answers.push('Sinus pressure headache');}
+    }
+  },
+  { id:'chest_type', q:'How would you describe your chest discomfort?', hint:'The character of chest pain is one of the most important diagnostic signals.',
+    cond:s=>s.includes('chest pain'),
+    opts:[{l:'Sharp or stabbing',v:'sharp'},{l:'Heavy pressure or squeezing',v:'pressure'},{l:'Burning or aching',v:'burning'},{l:'Comes and goes with breathing',v:'pleuritic'}],
+    apply:(a,s)=>{
+      if(a==='pressure'){s.push('arm pain','jaw pain');window._answers.push('Pressure / squeezing chest pain');}
+      else window._answers.push('Chest pain — '+a);
+    }
+  },
+  { id:'stomach_loc', q:'Where exactly is your abdominal pain?', hint:'The location of abdominal pain is a critical diagnostic clue.',
+    cond:s=>s.includes('stomach pain'),
+    opts:[{l:'Upper middle — near the stomach',v:'upper'},{l:'Lower right — near the hip bone',v:'lower right'},{l:'Lower left',v:'lower left'},{l:'All over',v:'diffuse'}],
+    apply:(a,s)=>{
+      if(a==='lower right'){s.push('sudden onset');window._answers.push('Lower right abdominal pain — possible appendicitis sign');}
+      else window._answers.push('Abdominal pain: '+a);
+    }
+  },
+  { id:'rash_type', q:'How would you describe the rash?', hint:'Rash appearance helps distinguish allergic reactions from infections.',
+    cond:s=>s.includes('rash'),
+    opts:[{l:'Red, blotchy patches',v:'blotchy'},{l:'Hives or raised welts',v:'hives'},{l:'Bull\'s-eye circle pattern',v:'bullseye'},{l:'Blistering or painful',v:'blistering'}],
+    apply:(a,s)=>{
+      if(a==='bullseye'){s.push('joint pain');window._answers.push("Bull's-eye rash — possible Lyme disease sign");}
+      if(a==='blistering'){window._answers.push('Blistering rash — possible shingles sign');}
+      if(a==='hives'){window._answers.push('Hives — allergic reaction sign');}
+    }
+  }
+];
+
+let symptoms=[], ageGroup='', riskFactors=[], fqIdx=0, activeQs=[];
+window._location=null; window._severity='moderate'; window._answers=[]; window._answerNodes=[];
+
+function addSym(){
+  const el=document.getElementById('sym-input');
+  const v=el.value.trim().toLowerCase();
+  if(v&&!symptoms.includes(v)){symptoms.push(v);renderTags();}
+  el.value=''; el.focus();
+}
+function addQ(s){if(!symptoms.includes(s)){symptoms.push(s);renderTags();}}
+function removeSym(s){symptoms=symptoms.filter(x=>x!==s);renderTags();}
+function renderTags(){
+  document.getElementById('tag-area').innerHTML=symptoms.map(s=>
+    `<div class="tag"><span>${s}</span><button onclick="removeSym('${s}')" aria-label="Remove">×</button></div>`
+  ).join('');
+}
+document.getElementById('sym-input').addEventListener('keydown',e=>{if(e.key==='Enter')addSym();});
+
+function pickAge(btn,val){
+  document.querySelectorAll('#age-group .sel-opt').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); ageGroup=val;
+}
+function toggleRisk(btn,val){
+  document.getElementById('none-btn').classList.remove('active');
+  if(btn.classList.contains('multi-active')){btn.classList.remove('multi-active');riskFactors=riskFactors.filter(x=>x!==val);}
+  else{btn.classList.add('multi-active');if(!riskFactors.includes(val))riskFactors.push(val);}
+}
+function pickNone(){
+  document.querySelectorAll('#risk-group .sel-opt').forEach(b=>b.classList.remove('multi-active'));
+  document.getElementById('none-btn').classList.add('active'); riskFactors=[];
+}
+
+function startFollowUp(){
+  const err=document.getElementById('err-box');
+  if(symptoms.length===0){err.style.display='block';return;}
+  err.style.display='none';
+  window._location=null; window._severity='moderate'; window._answers=[]; window._answerNodes=[];
+  activeQs=FOLLOW_UPS.filter(q=>!q.cond||q.cond(symptoms));
+  fqIdx=0;
+  document.getElementById('form-view').style.display='none';
+  document.getElementById('followup-view').style.display='block';
+  showQ();
+}
+function showQ(){
+  if(fqIdx>=activeQs.length){runCheck();return;}
+  const q=activeQs[fqIdx];
+  const pct=Math.round((fqIdx/activeQs.length)*100);
+  document.getElementById('fq-step').textContent=`Question ${fqIdx+1} of ${activeQs.length}`;
+  document.getElementById('fq-bar').style.width=pct+'%';
+  document.getElementById('fq-q').textContent=q.q;
+  document.getElementById('fq-hint').textContent=q.hint;
+  document.getElementById('fq-opts').innerHTML=q.opts.map(o=>
+    `<button class="fq-opt" onclick="answerQ('${q.id}','${o.v}')">${o.l}</button>`
+  ).join('');
+}
+function answerQ(id,val){const q=activeQs[fqIdx];if(q.apply)q.apply(val,symptoms,[]);fqIdx++;showQ();}
+function skipQ(){fqIdx++;showQ();}
+
+function scoreConditions(){
+  const loc=window._location; const sev=window._severity;
+  return KG.map(cond=>{
+    const matched=symptoms.filter(s=>cond.symptoms.includes(s));
+    if(matched.length===0)return null;
+    const excluded=symptoms.filter(s=>cond.exclusions&&cond.exclusions.includes(s));
+    if(excluded.length>=2)return null;
+    let sc=matched.length/Math.max(symptoms.length,cond.symptoms.length*0.35);
+    sc-=excluded.length*0.3;
+    if(loc&&(cond.locations.includes(loc)||cond.locations.includes('whole body')))sc*=1.35;
+    sc*=(cond.riskBoost[ageGroup]||1);
+    riskFactors.forEach(r=>{if(cond.riskBoost[r])sc*=cond.riskBoost[r];});
+    if(sev==='severe')sc*=(cond.urgency==='emergency'?1.5:1.1);
+    if(sev==='mild')sc*=(cond.urgency==='monitor'?1.2:0.8);
+    if(sc<=0)return null;
+    return{...cond,matched,excluded,sc:Math.min(sc,1)};
+  }).filter(Boolean).sort((a,b)=>b.sc-a.sc).slice(0,3);
+}
+
+function getUrgency(results){
+  const dur=document.getElementById('duration').value; const sev=window._severity;
+  const levels=results.map(r=>r.urgency);
+  if(levels.includes('emergency'))return'emergency';
+  if(sev==='severe')return levels.includes('soon')?'emergency':'soon';
+  if(dur==='long'||dur==='week'){if(levels.includes('soon'))return'emergency';}
+  if(levels.includes('soon'))return'soon';
+  return'monitor';
+}
+
+function runCheck(){
+  document.getElementById('followup-view').style.display='none';
+  const results=scoreConditions();
+  if(!results.length){
+    document.getElementById('form-view').style.display='block';
+    const e=document.getElementById('err-box');
+    e.textContent='No matching conditions found. Try adding more specific symptoms.';
+    e.style.display='block'; return;
+  }
+  const urgency=getUrgency(results);
+  const uCfg={
+    emergency:{cls:'ub-emergency',icon:'⚠',label:'Seek immediate care',sub:'Based on your symptoms, please seek emergency care now.'},
+    soon:{cls:'ub-soon',icon:'⏱',label:'See a doctor soon',sub:'Schedule or visit a doctor within the next 1–2 days.'},
+    monitor:{cls:'ub-monitor',icon:'♥',label:'Monitor at home',sub:'Your symptoms appear manageable at home for now.'}
+  }[urgency];
+  document.getElementById('urgency-banner').className=`urgency-banner ${uCfg.cls}`;
+  document.getElementById('urgency-banner').innerHTML=`<span style="font-size:28px">${uCfg.icon}</span><div><div class="urgency-label">${uCfg.label}</div><div class="urgency-sub">${uCfg.sub}</div></div>`;
+  const badges=[];
+  if(ageGroup)badges.push(`<span class="pbadge pb-age">👤 ${ageGroup}</span>`);
+  riskFactors.forEach(r=>badges.push(`<span class="pbadge pb-risk">⚡ ${r}</span>`));
+  if(window._location)badges.push(`<span class="pbadge pb-loc">📍 ${window._location}</span>`);
+  if(window._severity&&window._severity!=='moderate')badges.push(`<span class="pbadge pb-loc">Severity: ${window._severity}</span>`);
+  document.getElementById('profile-bar').innerHTML=badges.join('');
+  document.getElementById('conditions-area').innerHTML=results.map((c,i)=>`
+    <div class="cond-card ${c.urgency}">
+      <div class="cond-rank">#${i+1} match</div>
+      <div class="cond-name">${c.name}</div>
+      <div class="cond-meta">
+        <span class="cond-meta-item">📂 ${c.category}</span>
+        <span class="cond-meta-item">📍 ${c.locations.join(', ')}</span>
+      </div>
+      <div class="cond-match">✓ Matched: ${c.matched.join(', ')}</div>
+      ${c.excluded.length?`<div class="cond-excl">↓ Score reduced by: ${c.excluded.join(', ')}</div>`:''}
+      <div class="cond-desc">${c.desc}</div>
+    </div>`).join('');
+  const recBg={emergency:'var(--red-light)',soon:'var(--amber-light)',monitor:'var(--green-light)'}[urgency];
+  let rec=results[0].rec;
+  const dur=document.getElementById('duration').value;
+  if(ageGroup==='senior')rec+=' As a senior, please do not delay seeking care.';
+  if((riskFactors.includes('heart disease')||riskFactors.includes('hypertension'))&&urgency!=='monitor')rec+=' Your cardiac history makes prompt evaluation especially important.';
+  if((dur==='long'||dur==='week')&&urgency==='soon')rec+=' The extended duration of your symptoms is an additional reason to seek care promptly.';
+  document.getElementById('rec-area').style.background=recBg;
+  document.getElementById('rec-area').textContent=rec;
+  document.getElementById('result-view').style.display='block';
+  drawGraph(results);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function elSVG(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag);}
+function mkText(txt,x,y,fill,size,bold,anchor){
+  const t=elSVG('text');
+  t.setAttribute('x',x);t.setAttribute('y',y);
+  t.setAttribute('text-anchor',anchor||'middle');
+  t.setAttribute('font-size',size||'12');
+  t.setAttribute('fill',fill||'#1C1A18');
+  t.setAttribute('font-family','DM Sans, sans-serif');
+  if(bold){t.setAttribute('font-weight','600');t.setAttribute('letter-spacing','0.06em');}
+  t.textContent=txt; return t;
+}
+function drawRect(svg,x,y,w,h,r,bg,stroke,sw){
+  const rect=elSVG('rect');
+  rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',w);rect.setAttribute('height',h);
+  rect.setAttribute('rx',r||6);rect.setAttribute('fill',bg);rect.setAttribute('stroke',stroke);rect.setAttribute('stroke-width',sw||1.5);
+  svg.appendChild(rect); return rect;
+}
+function drawWrappedNode(svg,x,y,w,h,bg,stroke,label,textCol,fontSize){
+  const g=elSVG('g');
+  drawRect(g,x,y,w,h,7,bg,stroke,1.5);
+  const words=label.split(' '); const maxW=w-14;
+  const lines=[]; let cur='';
+  words.forEach(wd=>{const t=cur?cur+' '+wd:wd;if(t.length*6>maxW){if(cur)lines.push(cur);cur=wd;}else cur=t;});
+  if(cur)lines.push(cur);
+  const lh=14; const visLines=lines.slice(0,2);
+  const totalH=(visLines.length-1)*lh;
+  visLines.forEach((line,li)=>{
+    const t=mkText(line,x+w/2,y+h/2-totalH/2+li*lh+4,textCol,fontSize||'11');
+    g.appendChild(t);
+  });
+  svg.appendChild(g);
+}
+function drawCurve(svg,x1,y1,x2,y2,color,markerId,dash){
+  const mx=(x1+x2)/2;
+  const path=elSVG('path');
+  path.setAttribute('d',`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+  path.setAttribute('stroke',color);path.setAttribute('stroke-width','1.5');
+  path.setAttribute('fill','none');path.setAttribute('opacity','0.7');
+  path.setAttribute('marker-end',`url(#${markerId})`);
+  if(dash)path.setAttribute('stroke-dasharray',dash);
+  svg.appendChild(path);
+}
+
+function drawGraph(results){
+  const svg=document.getElementById('kg-svg');
+  svg.innerHTML='';
+
+  // Build node sets
+  const symNodes = symptoms.map(s=>({id:'s_'+s, label:s, type:'symptom'}));
+  const ansNodes = (window._answerNodes||[]).map((a,i)=>({id:'a_'+i, label:a.label, type:'answer', influences:a.influences, boosted:a.boosted, qLabel:a.qLabel}));
+  const riskNodes = riskFactors.map(r=>({id:'r_'+r, label:r, type:'risk'}));
+  const leftNodes = [...symNodes, ...ansNodes, ...riskNodes];
+  const condNodes = results.map((c,i)=>({id:'c_'+i, label:c.name, urgency:c.urgency, matched:c.matched, excluded:c.excluded, riskBoost:c.riskBoost}));
+
+  const PAD=20, NW=188, NH=34, CW=192, CH=52, LGAP=10, RGAP=22, TOPPAD=40;
+  const COL1=NW/2+PAD, COL2=NW+PAD+110+CW/2;
+  const totalLH=leftNodes.length*(NH+LGAP)-LGAP;
+  const totalRH=condNodes.length*(CH+RGAP)-RGAP;
+  const svgH=Math.max(totalLH,totalRH)+TOPPAD+PAD*2+30;
+  const svgW=COL2+CW/2+PAD;
+
+  svg.setAttribute('viewBox',`0 0 ${svgW} ${svgH}`);
+  svg.setAttribute('width',svgW);
+  svg.setAttribute('height',svgH);
+
+  const defs=elSVG('defs');
+  defs.innerHTML=`
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1,1 L7,4 L1,7 Z" fill="#AAAAAA"/></marker>
+    <marker id="arr-exc" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1,1 L7,4 L1,7 Z" fill="#E8B4B0"/></marker>
+    <marker id="arr-ans" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1,1 L7,4 L1,7 Z" fill="#9B59B6"/></marker>
+    <marker id="arr-risk" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1,1 L7,4 L1,7 Z" fill="#E67E22"/></marker>`;
+  svg.appendChild(defs);
+
+  svg.appendChild(mkText('CONTRIBUTING FACTORS', COL1, 18, '#8C8680', '10', true));
+  svg.appendChild(mkText('MATCHED CONDITIONS', COL2, 18, '#8C8680', '10', true));
+
+  // Separator lines between node type groups
+  const lStartY = TOPPAD+PAD;
+  const rStartY = svgH/2 - totalRH/2;
+  const lPos={}, rPos={};
+  leftNodes.forEach((n,i)=>{ lPos[n.id]={x:COL1, y:lStartY+i*(NH+LGAP)+NH/2}; });
+  condNodes.forEach((n,i)=>{ rPos[n.id]={x:COL2, y:rStartY+i*(CH+RGAP)+CH/2}; });
+
+  // Group labels in left column
+  if(symNodes.length>0){
+    const gy=lPos[symNodes[0].id].y - NH/2 - 2;
+    svg.appendChild(mkText('Symptoms', COL1-NW/2+4, gy, '#4A90D9', '9', true, 'start'));
+  }
+  if(ansNodes.length>0){
+    const gy=lPos[ansNodes[0].id].y - NH/2 - 2;
+    svg.appendChild(mkText('Your answers', COL1-NW/2+4, gy, '#9B59B6', '9', true, 'start'));
+  }
+  if(riskNodes.length>0){
+    const gy=lPos[riskNodes[0].id].y - NH/2 - 2;
+    svg.appendChild(mkText('Risk factors', COL1-NW/2+4, gy, '#E67E22', '9', true, 'start'));
+  }
+
+  // Draw edges
+  condNodes.forEach(cn=>{
+    const cp=rPos[cn.id];
+    const cond=results.find(r=>r.name===cn.label);
+
+    // Symptom match edges (blue)
+    symNodes.forEach(sn=>{
+      if(cn.matched.includes(sn.label)){
+        drawCurve(svg, lPos[sn.id].x+NW/2, lPos[sn.id].y, cp.x-CW/2, cp.y, '#9DC3ED', 'arr');
+      }
+    });
+    // Exclusion edges (dashed red)
+    symNodes.forEach(sn=>{
+      if(cn.excluded && cn.excluded.includes(sn.label)){
+        drawCurve(svg, lPos[sn.id].x+NW/2, lPos[sn.id].y, cp.x-CW/2, cp.y, '#E8B4B0', 'arr-exc', '4,3');
+      }
+    });
+    // Answer → condition edges (purple) — connect if this answer influenced this condition
+    ansNodes.forEach(an=>{
+      if(an.influences && an.influences.includes(cn.label)){
+        drawCurve(svg, lPos[an.id].x+NW/2, lPos[an.id].y, cp.x-CW/2, cp.y, '#C9A8E8', 'arr-ans');
+      }
+    });
+    // Risk factor → condition edges (amber) — only if it actually boosted this condition
+    riskNodes.forEach(rn=>{
+      if(cond && cond.riskBoost && cond.riskBoost[rn.label] && cond.riskBoost[rn.label]>1){
+        drawCurve(svg, lPos[rn.id].x+NW/2, lPos[rn.id].y, cp.x-CW/2, cp.y, '#F5D48A', 'arr-risk');
+      }
+    });
+  });
+
+  // Draw left nodes
+  const typeColors={
+    symptom:{bg:'#E6F3FC', stroke:'#4A90D9', text:'#1A5FA0'},
+    answer: {bg:'#F5EAF9', stroke:'#9B59B6', text:'#6C3483'},
+    risk:   {bg:'#FEF3CD', stroke:'#E67E22', text:'#7D4A00'}
+  };
+  leftNodes.forEach(n=>{
+    const p=lPos[n.id]; const c=typeColors[n.type];
+    drawWrappedNode(svg, p.x-NW/2, p.y-NH/2, NW, NH, c.bg, c.stroke, n.label, c.text, '11');
+  });
+
+  // Draw right nodes (conditions)
+  const urgColors={
+    emergency:{bg:'#FAEAEA', stroke:'#C0392B', text:'#7B1E1E'},
+    soon:     {bg:'#FEF3CD', stroke:'#D97706', text:'#7A4F10'},
+    monitor:  {bg:'#EAF4EE', stroke:'#2D7A4F', text:'#1A4D32'}
+  };
+  condNodes.forEach((n,i)=>{
+    const p=rPos[n.id]; const c=urgColors[n.urgency]||urgColors.monitor;
+    const rx=p.x-CW/2, ry=p.y-CH/2;
+    drawWrappedNode(svg, rx, ry, CW, CH, c.bg, c.stroke, n.label, c.text, '11');
+    drawRect(svg, rx+4, ry+4, 20, 13, 3, c.stroke, c.stroke, 0);
+    svg.appendChild(mkText('#'+(i+1), rx+14, ry+14, 'white', '8', true));
+  });
+
+  // Edge legend
+  const legY=svgH-10;
+  const legItems=[
+    {color:'#9DC3ED', label:'Symptom match'},
+    {color:'#E8B4B0', label:'Exclusion (reduces score)', dash:true},
+    {color:'#C9A8E8', label:'Your follow-up answer'},
+    {color:'#F5D48A', label:'Risk factor boost'}
+  ];
+  let lx=PAD;
+  legItems.forEach(li=>{
+    const line=elSVG('line');
+    line.setAttribute('x1',lx); line.setAttribute('y1',legY);
+    line.setAttribute('x2',lx+18); line.setAttribute('y2',legY);
+    line.setAttribute('stroke',li.color); line.setAttribute('stroke-width','2');
+    if(li.dash) line.setAttribute('stroke-dasharray','4,3');
+    svg.appendChild(line);
+    svg.appendChild(mkText(li.label, lx+22, legY+4, '#8C8680', '9', false, 'start'));
+    lx += li.label.length*5.4+36;
+  });
+}
+
+
+function restart(){
+  symptoms=[];ageGroup='';riskFactors=[];fqIdx=0;activeQs=[];
+  window._location=null;window._severity='moderate';window._answers=[];window._answerNodes=[];
+  renderTags();
+  document.querySelectorAll('.sel-opt').forEach(b=>b.classList.remove('active','multi-active'));
+  document.getElementById('duration').value='unknown';
+  document.getElementById('result-view').style.display='none';
+  document.getElementById('followup-view').style.display='none';
+  document.getElementById('form-view').style.display='block';
+  window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>
